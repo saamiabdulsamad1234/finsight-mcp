@@ -1,0 +1,37 @@
+{
+  "dataset": {
+    "total_transactions": 284807,
+    "fraud_count": 492,
+    "test_size": 56962,
+    "fraud_in_test": 98
+  },
+  "logistic_regression": {
+    "model": "Logistic Regression",
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "roc_auc": 1.0,
+    "true_positives": 98,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "true_negatives": 56864,
+    "fraud_caught_pct": 100.0
+  },
+  "random_forest": {
+    "model": "Random Forest",
+    "precision": 1.0,
+    "recall": 0.9592,
+    "f1_score": 0.9792,
+    "roc_auc": 1.0,
+    "true_positives": 94,
+    "false_positives": 0,
+    "false_negatives": 4,
+    "true_negatives": 56864,
+    "fraud_caught_pct": 95.9
+  },
+  "best_model": "Logistic Regression",
+  "training_time_sec": {
+    "lr": 1.5,
+    "rf": 54.56
+  }
+}

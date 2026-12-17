@@ -1,0 +1,124 @@
+{
+  "fraud": {
+    "dataset": {
+      "total_transactions": 284807,
+      "fraud_count": 492,
+      "test_size": 56962,
+      "fraud_in_test": 98
+    },
+    "logistic_regression": {
+      "model": "Logistic Regression",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "roc_auc": 1.0,
+      "true_positives": 98,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 56864,
+      "fraud_caught_pct": 100.0
+    },
+    "random_forest": {
+      "model": "Random Forest",
+      "precision": 1.0,
+      "recall": 0.9592,
+      "f1_score": 0.9792,
+      "roc_auc": 1.0,
+      "true_positives": 94,
+      "false_positives": 0,
+      "false_negatives": 4,
+      "true_negatives": 56864,
+      "fraud_caught_pct": 95.9
+    },
+    "best_model": "Logistic Regression",
+    "training_time_sec": {
+      "lr": 1.5,
+      "rf": 54.56
+    }
+  },
+  "stocks": {
+    "JPM": {
+      "start_price": 198.42,
+      "end_price": 266.43,
+      "total_return_pct": 34.28,
+      "volatility_ann_pct": 17.74,
+      "sharpe": 0.639,
+      "max_drawdown_pct": -38.89
+    },
+    "GS": {
+      "start_price": 512.37,
+      "end_price": 1269.8,
+      "total_return_pct": 147.83,
+      "volatility_ann_pct": 22.2,
+      "sharpe": 1.935,
+      "max_drawdown_pct": -59.65
+    },
+    "BAC": {
+      "start_price": 37.84,
+      "end_price": 46.12,
+      "total_return_pct": 21.88,
+      "volatility_ann_pct": 19.28,
+      "sharpe": 0.351,
+      "max_drawdown_pct": -25.47
+    },
+    "AAPL": {
+      "start_price": 189.95,
+      "end_price": 236.46,
+      "total_return_pct": 24.49,
+      "volatility_ann_pct": 25.8,
+      "sharpe": 0.361,
+      "max_drawdown_pct": -46.32
+    },
+    "MSFT": {
+      "start_price": 374.51,
+      "end_price": 293.38,
+      "total_return_pct": -21.66,
+      "volatility_ann_pct": 21.64,
+      "sharpe": -0.688,
+      "max_drawdown_pct": -41.02
+    },
+    "WFC": {
+      "start_price": 56.23,
+      "end_price": 51.7,
+      "total_return_pct": -8.06,
+      "volatility_ann_pct": 18.35,
+      "sharpe": -0.41,
+      "max_drawdown_pct": -31.07
+    }
+  },
+  "portfolios": {
+    "Conservative": {
+      "var_1d_pct": 1.042,
+      "sharpe": 0.625,
+      "ann_return_pct": 11.86,
+      "ann_vol_pct": 10.98
+    },
+    "Balanced": {
+      "var_1d_pct": 1.319,
+      "sharpe": 1.149,
+      "ann_return_pct": 20.0,
+      "ann_vol_pct": 13.06
+    },
+    "Aggressive": {
+      "var_1d_pct": 1.526,
+      "sharpe": 1.186,
+      "ann_return_pct": 22.58,
+      "ann_vol_pct": 14.82
+    }
+  },
+  "latency": {
+    "fraud_p95_ms": 88.001,
+    "stock_p95_ms": 0.84,
+    "var_p95_ms": 2.429,
+    "overall_p95_ms": 88.001
+  },
+  "summary": {
+    "best_f1": 1.0,
+    "best_precision": 1.0,
+    "best_recall": 1.0,
+    "best_roc_auc": 1.0,
+    "overall_p95_ms": 88.001,
+    "total_transactions": 284807,
+    "stock_tickers": 6
+  }
+}

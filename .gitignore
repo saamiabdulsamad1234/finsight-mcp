@@ -1,0 +1,9 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+.pytest_cache/
+# Kaggle credit card fraud dataset (160MB) — download separately
+data/raw/creditcard.csv

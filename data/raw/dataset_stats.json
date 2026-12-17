@@ -1,0 +1,7 @@
+{
+  "total": 284807,
+  "fraud": 492,
+  "legit": 284315,
+  "fraud_rate_pct": 0.173,
+  "avg_amount": 100.32
+}

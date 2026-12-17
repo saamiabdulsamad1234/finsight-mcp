@@ -1,0 +1,50 @@
+{
+  "JPM": {
+    "start_price": 198.42,
+    "end_price": 266.43,
+    "total_return_pct": 34.28,
+    "volatility_ann_pct": 17.74,
+    "sharpe": 0.639,
+    "max_drawdown_pct": -38.89
+  },
+  "GS": {
+    "start_price": 512.37,
+    "end_price": 1269.8,
+    "total_return_pct": 147.83,
+    "volatility_ann_pct": 22.2,
+    "sharpe": 1.935,
+    "max_drawdown_pct": -59.65
+  },
+  "BAC": {
+    "start_price": 37.84,
+    "end_price": 46.12,
+    "total_return_pct": 21.88,
+    "volatility_ann_pct": 19.28,
+    "sharpe": 0.351,
+    "max_drawdown_pct": -25.47
+  },
+  "AAPL": {
+    "start_price": 189.95,
+    "end_price": 236.46,
+    "total_return_pct": 24.49,
+    "volatility_ann_pct": 25.8,
+    "sharpe": 0.361,
+    "max_drawdown_pct": -46.32
+  },
+  "MSFT": {
+    "start_price": 374.51,
+    "end_price": 293.38,
+    "total_return_pct": -21.66,
+    "volatility_ann_pct": 21.64,
+    "sharpe": -0.688,
+    "max_drawdown_pct": -41.02
+  },
+  "WFC": {
+    "start_price": 56.23,
+    "end_price": 51.7,
+    "total_return_pct": -8.06,
+    "volatility_ann_pct": 18.35,
+    "sharpe": -0.41,
+    "max_drawdown_pct": -31.07
+  }
+}
