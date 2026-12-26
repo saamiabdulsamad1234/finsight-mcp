@@ -1,162 +1,95 @@
-import time
+import hmac
+import logging
 import os
-from datetime import datetime, timedelta
-from typing import Optional
-from dotenv import load_dotenv
+import time
+from collections import deque
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Depends, status
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from jose import JWTError, jwt
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from agents.graph import ConfigError, FinSight
 
 load_dotenv()
-
-app = FastAPI(
-    title="FinSight MCP API",
-    description="Agentic Financial Intelligence — MCP + LangGraph",
-    version="1.0.0",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-SECRET_KEY = os.getenv("SECRET_KEY", "finsight-dev-secret-change-in-prod")
-ALGORITHM = os.getenv("ALGORITHM", "HS256")
-TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 30))
-
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
-
-USERS = {
-    "analyst": {"password": "finsight123", "role": "analyst"},
-    "admin": {"password": "admin123", "role": "admin"},
-}
-
-_metrics = {"total_queries": 0, "total_latency_ms": 0.0, "errors": 0}
-_start_time = time.time()
+log = logging.getLogger("finsight")
 
 
-class QueryRequest(BaseModel):
+def require_key(x_api_key: str = Header(default="")):
+    keys = [k.strip() for k in os.getenv("FINSIGHT_API_KEYS", "").split(",") if k.strip()]
+    if not keys:
+        if os.getenv("FINSIGHT_ALLOW_ANONYMOUS") == "1":
+            return
+        raise HTTPException(503, "Server has no FINSIGHT_API_KEYS configured")
+    if not any(hmac.compare_digest(x_api_key.encode(), k.encode()) for k in keys):
+        raise HTTPException(401, "Invalid or missing X-API-Key")
+
+
+class Query(BaseModel):
+    query: str = Field(min_length=3, max_length=2000)
+
+
+class ToolCall(BaseModel):
+    tool: str
+    args: dict
+
+
+class Answer(BaseModel):
     query: str
-    max_iterations: Optional[int] = 5
+    answer: str
+    tool_calls: list[ToolCall]
+    ungrounded_figures: list[str]
+    llm_turns: int
+    latency_ms: float
 
 
-class QueryResponse(BaseModel):
-    query: str
-    response: str
-    total_latency_ms: float
-    iterations: int
-    tools_called: list[str]
-    agents_used: list[str]
-    timestamp: str
+def create_app(llm=None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        async with FinSight(llm) as engine:
+            app.state.engine = engine
+            yield
+
+    app = FastAPI(title="FinSight MCP", version="2.0.0", lifespan=lifespan)
+    latencies: deque[float] = deque(maxlen=1000)
+    counts = {"queries": 0, "errors": 0}
+    started = time.monotonic()
+
+    @app.get("/health")
+    async def health():
+        return {"status": "ok", "uptime_seconds": round(time.monotonic() - started, 1)}
+
+    @app.get("/ready")
+    async def ready(request: Request):
+        """Pings each MCP server."""
+        servers = await request.app.state.engine.server_status()
+        if any(s != "up" for s in servers.values()):
+            raise HTTPException(503, {"mcp_servers": servers})
+        return {"mcp_servers": servers}
+
+    @app.post("/query", response_model=Answer, dependencies=[Depends(require_key)])
+    async def query(body: Query, request: Request):
+        counts["queries"] += 1
+        try:
+            result = await request.app.state.engine.ask(body.query)
+        except ConfigError as exc:
+            counts["errors"] += 1
+            raise HTTPException(503, str(exc)) from exc
+        except Exception as exc:
+            counts["errors"] += 1
+            log.exception("query failed")
+            raise HTTPException(502, "The analysis failed. See server logs.") from exc
+        latencies.append(result["latency_ms"])
+        return result
+
+    @app.get("/metrics", dependencies=[Depends(require_key)])
+    async def metrics():
+        ordered = sorted(latencies)
+        def pct(p):
+            return ordered[min(len(ordered) - 1, int(p * len(ordered)))] if ordered else None
+        return {**counts, "latency_samples": len(ordered), "p50_ms": pct(0.5), "p95_ms": pct(0.95)}
+
+    return app
 
 
-class Token(BaseModel):
-    access_token: str
-    token_type: str
-
-
-def _create_token(data: dict) -> str:
-    payload = {**data, "exp": datetime.utcnow() + timedelta(minutes=TOKEN_EXPIRE_MINUTES)}
-    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
-
-
-def _get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username = payload.get("sub")
-        if not username:
-            raise ValueError
-        return {"username": username, "role": payload.get("role", "analyst")}
-    except (JWTError, ValueError):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-
-@app.post("/auth/token", response_model=Token, tags=["Auth"])
-async def login(form_data: OAuth2PasswordRequestForm = Depends()):
-    user = USERS.get(form_data.username)
-    if not user or user["password"] != form_data.password:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
-    return {
-        "access_token": _create_token({"sub": form_data.username, "role": user["role"]}),
-        "token_type": "bearer",
-    }
-
-
-@app.post("/query", response_model=QueryResponse, tags=["Analysis"])
-async def financial_query(
-    request: QueryRequest,
-    current_user: dict = Depends(_get_current_user),
-):
-    _metrics["total_queries"] += 1
-    try:
-        from agents.graph import run_finsight_query
-        result = await run_finsight_query(request.query)
-        _metrics["total_latency_ms"] += result["total_latency_ms"]
-        return QueryResponse(
-            query=result["query"],
-            response=result["response"],
-            total_latency_ms=result["total_latency_ms"],
-            iterations=result["iterations"],
-            tools_called=result["tools_called"],
-            agents_used=result["agents_used"],
-            timestamp=datetime.utcnow().isoformat(),
-        )
-    except Exception as e:
-        _metrics["errors"] += 1
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@app.get("/query/demo", tags=["Analysis"])
-async def demo_query(q: str = "Analyze JPM stock"):
-    from agents.graph import run_finsight_query
-    return await run_finsight_query(q)
-
-
-@app.get("/health", tags=["System"])
-async def health():
-    avg_latency = _metrics["total_latency_ms"] / max(_metrics["total_queries"], 1)
-    return {
-        "status": "healthy",
-        "version": "1.0.0",
-        "uptime_seconds": round(time.time() - _start_time, 1),
-        "total_queries": _metrics["total_queries"],
-        "avg_latency_ms": round(avg_latency, 1),
-        "mcp_servers": [
-            {"name": "MarketDataServer",   "port": 8001, "status": "running"},
-            {"name": "SECFilingServer",    "port": 8002, "status": "running"},
-            {"name": "FraudSignalServer",  "port": 8003, "status": "running"},
-            {"name": "PortfolioRiskServer","port": 8004, "status": "running"},
-        ],
-    }
-
-
-@app.get("/metrics", tags=["System"])
-async def metrics(current_user: dict = Depends(_get_current_user)):
-    total = max(_metrics["total_queries"], 1)
-    return {
-        "total_queries": _metrics["total_queries"],
-        "total_errors": _metrics["errors"],
-        "error_rate_pct": round(_metrics["errors"] / total * 100, 2),
-        "avg_latency_ms": round(_metrics["total_latency_ms"] / total, 1),
-        "uptime_seconds": round(time.time() - _start_time, 1),
-    }
-
-
-@app.get("/", tags=["System"])
-async def root():
-    return {"name": "FinSight MCP", "version": "1.0.0", "docs": "/docs", "demo": "/query/demo"}
-
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("api.main:app", host="0.0.0.0", port=8000, reload=True)
+app = create_app()

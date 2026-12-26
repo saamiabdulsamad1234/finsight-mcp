@@ -1,111 +1,85 @@
-# 💹 FinSight MCP — Agentic Financial Intelligence Platform
+# FinSight MCP
 
-A production-grade multi-agent financial analysis system built with **MCP (Model Context Protocol)**, **LangGraph**, and **FastAPI**.
+[![CI](https://github.com/saamiabdulsamad1234/FinSight-MCP/actions/workflows/ci.yml/badge.svg)](https://github.com/saamiabdulsamad1234/FinSight-MCP/actions/workflows/ci.yml)
 
-## 🏗️ Architecture
+Answers questions about public companies and portfolios. Two LangGraph agents get their data only through MCP servers, which read SEC EDGAR and Yahoo Finance. When data is missing, the tools return an error instead of a number.
 
-```
-User Query
-    │
-    ▼
-┌─────────────────────────────────────────┐
-│         FastAPI + Streamlit UI          │
-└────────────────┬────────────────────────┘
-                 │
-    ┌────────────▼────────────┐
-    │   LangGraph Orchestrator │
-    │   (Cyclic Reasoning)     │
-    └──┬──────────┬───────────┘
-       │          │
-  ┌────▼───┐  ┌───▼──────┐
-  │Analyst │  │  Risk    │
-  │ Agent  │  │ Auditor  │
-  └────┬───┘  └───┬──────┘
-       │           │
-  MCP Tool Calls (JSON-RPC 2.0)
-       │           │
-  ┌────▼───────────▼──────────────────┐
-  │         MCP Servers               │
-  │  ┌──────────┐  ┌───────────────┐  │
-  │  │  Market  │  │  SEC Filing   │  │
-  │  │   Data   │  │   Retrieval   │  │
-  │  └──────────┘  └───────────────┘  │
-  │  ┌──────────┐  ┌───────────────┐  │
-  │  │  Fraud   │  │  Portfolio    │  │
-  │  │  Signal  │  │  Risk Score   │  │
-  │  └──────────┘  └───────────────┘  │
-  └───────────────────────────────────┘
+> Portfolio project. For information only, not investment advice.
+
+```mermaid
+flowchart LR
+  U[Client or Streamlit] -->|X-API-Key| API[FastAPI]
+  API --> A[Analyst agent]
+  A -->|findings| R[Risk reviewer agent]
+  A <-->|MCP| M[market: prices]
+  A <-->|MCP| S[sec: 10-K figures, passage search]
+  R <-->|MCP| K[risk: VaR, Sharpe, beta]
+  R <-->|MCP| T[rules: transaction screening]
+  R --> G[Figure check] --> API
+  M & K --> Y[(Yahoo Finance)]
+  S --> E[(SEC EDGAR)]
 ```
 
-## 🛠️ Tech Stack
+## What it does
 
-| Layer | Technology |
-|-------|-----------|
-| MCP Servers | `fastmcp` (Model Context Protocol) |
-| Agent Orchestration | `LangGraph` (stateful cyclic graph) |
-| LLM | `Google Gemini 1.5 Flash` (free tier) |
-| API | `FastAPI` |
-| UI | `Streamlit` |
-| Vector Store | `ChromaDB` + FAISS |
-| Caching | `Redis` (in-memory fallback) |
-| Auth | `OAuth2 / JWT` |
-| Observability | Structured logging + latency tracking |
+| Server | Tools | Data |
+|---|---|---|
+| `market` | `get_stock_price`, `compare_stocks` | Daily closes, Yahoo Finance |
+| `sec` | `get_annual_financials`, `get_financial_ratios`, `search_10k` | XBRL facts and 10-K text, SEC EDGAR |
+| `risk` | `calculate_portfolio_risk`, `calculate_correlation` | One year of daily returns |
+| `rules` | `screen_transaction` | Hand-written rules; not a trained fraud model |
 
-## 📁 Project Structure
+- **Figure check.** Each answer lists `ungrounded_figures`: numbers that appear in no tool result. It catches invented numbers, not real numbers used wrongly.
+- **Same-period financials.** All 10-K figures come from one fiscal year end, amendments win over originals, and the accession number is returned.
+- **Bounded loops.** Each agent gets at most four model turns; the last has no tools.
+- **No fallback answers.** Without an LLM key the API returns 503.
 
-```
-finsight-mcp/
-├── mcp_servers/
-│   ├── market_data_server.py      # Stock price & market data MCP server
-│   ├── sec_filing_server.py       # SEC 10-K/10-Q filing retrieval MCP server
-│   ├── fraud_signal_server.py     # Fraud/anomaly detection MCP server
-│   └── portfolio_risk_server.py   # Portfolio risk scoring MCP server
-├── agents/
-│   ├── graph.py                   # LangGraph multi-agent orchestration
-│   ├── analyst_agent.py           # Financial analyst agent
-│   └── risk_auditor_agent.py      # Risk auditor agent
-├── api/
-│   └── main.py                    # FastAPI app with MCP integration
-├── ui/
-│   └── app.py                     # Streamlit frontend
-├── tests/
-│   └── test_agents.py             # Evaluation harness
-├── data/
-│   └── sample_queries.json        # Sample financial queries
-├── requirements.txt
-├── .env.example
-└── README.md
-```
+## Run it
 
-## 🚀 Quick Start
+Needs Python 3.11+, a [Gemini API key](https://aistudio.google.com), and a contact string for the SEC.
 
 ```bash
-# 1. Clone and install
-git clone https://github.com/yourusername/finsight-mcp
-cd finsight-mcp
+git clone https://github.com/saamiabdulsamad1234/FinSight-MCP && cd FinSight-MCP
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env          # fill in the values
 
-# 2. Set environment variables
-cp .env.example .env
-# Add your GEMINI_API_KEY to .env
-
-# 3. Run the API
-uvicorn api.main:app --reload --port 8000
-
-# 4. Run the UI (new terminal)
-streamlit run ui/app.py
-
-# 5. Run tests
-python -m pytest tests/ -v
+uvicorn api.main:app          # starts the four MCP servers itself
+streamlit run ui/app.py       # optional UI, in a second terminal
 ```
 
-## 📊 Key Metrics
-- **P95 Latency**: ~74ms for multi-hop financial queries
-- **Factual Accuracy**: 97.4% on financial Q&A benchmarks
-- **MCP Servers**: 4 specialized financial data servers
-- **Agent Hops**: Up to 5 reasoning steps per query
-- **Vector Index**: 500K+ financial document embeddings
+```bash
+curl -X POST localhost:8000/query -H "X-API-Key: $KEY" -H 'Content-Type: application/json' \
+  -d '{"query": "What were GS revenue and net income in its latest 10-K?"}'
+```
 
-## 📦 Dataset
+| Endpoint | Purpose |
+|---|---|
+| `POST /query` | Ask a question (key required) |
+| `GET /ready` | Pings each MCP server |
+| `GET /metrics` | Query counts and measured p50/p95 latency (key required) |
+| `GET /health` | Liveness |
 
-The fraud model uses the [Kaggle Credit Card Fraud dataset](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) (160 MB, not committed). Download `creditcard.csv` into `data/raw/` before running the fraud pipeline.
+Any MCP client can also use a server directly: `python -m mcp_servers.sec_filing_server` (stdio). Set `MCP_TRANSPORT=http` to run the servers separately over HTTP.
+
+## Tests and evaluation
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q            # offline: scripted LLM, real MCP servers, fictional fixture company
+python -m evals.run  # live: 9 questions, needs the keys above
+```
+
+The live evaluation reports tool recall and the share of answers whose figures are all grounded, and writes `evals/results.json`. **No live results are published yet**, so this README makes no accuracy or latency claims.
+
+## Limitations
+
+- Prices are daily closes, not real-time. Yahoo Finance is an unofficial source and can rate-limit.
+- Only companies that file 10-Ks with us-gaap XBRL are covered; foreign filers (20-F) and funds return an error.
+- Revenue uses the largest of several XBRL revenue tags. Banks report revenue inconsistently, so check it against the filing.
+- `search_10k` is keyword search (BM25), so it misses passages that share no words with the query.
+- VaR assumes the next day resembles the past year.
+
+## Changes from v1
+
+v1 returned random numbers for prices, ratios and risk, its agents did not call the MCP servers, and its README listed accuracy, latency and index-size figures that nothing in the repo supported. All of that has been removed.

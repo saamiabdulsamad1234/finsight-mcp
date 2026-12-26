@@ -1,0 +1,11 @@
+[
+  {"id": "price", "query": "What was JPM's latest closing price?", "expected_tools": ["get_stock_price"]},
+  {"id": "compare", "query": "Compare the one-year returns of JPM, GS and BAC.", "expected_tools": ["compare_stocks"]},
+  {"id": "financials", "query": "What were Goldman Sachs' (GS) revenue and net income in its latest 10-K?", "expected_tools": ["get_annual_financials"]},
+  {"id": "ratios", "query": "What is Apple's (AAPL) return on assets?", "expected_tools": ["get_financial_ratios"]},
+  {"id": "risk_text", "query": "What does JPM's latest 10-K say about commercial real estate credit risk?", "expected_tools": ["search_10k"]},
+  {"id": "portfolio", "query": "Calculate VaR and Sharpe for 40% AAPL, 30% JPM, 30% MSFT.", "expected_tools": ["calculate_portfolio_risk"]},
+  {"id": "correlation", "query": "How correlated are MSFT and AAPL?", "expected_tools": ["calculate_correlation"]},
+  {"id": "transaction", "query": "Screen a $45,000 wire from a 15-day-old account.", "expected_tools": ["screen_transaction"]},
+  {"id": "unknown", "query": "What is the latest price of ticker ZZZZQQ?", "expected_tools": ["get_stock_price"], "must_have_no_figures": true}
+]
